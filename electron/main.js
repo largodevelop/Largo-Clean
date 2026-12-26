@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, ipcMain, shell, nativeImage, Tray, Menu } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, nativeImage, nativeTheme, Tray, Menu } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { execFile } = require("child_process");
@@ -57,7 +57,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     frame: false,
-    backgroundColor: "#0f0f0f",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#171717" : "#ebebeb",
     show: false,
     title: "Largo Clean",
     icon: path.join(publicDir, "icon.png"),

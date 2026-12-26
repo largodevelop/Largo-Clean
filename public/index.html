@@ -4,18 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Largo Clean</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="app.css" />
   <link rel="stylesheet" href="overlay.css" />
   <script defer src="overlay-render.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
-  <div class="glow glow-a" aria-hidden="true"></div>
-  <div class="glow glow-b" aria-hidden="true"></div>
-
   <div class="update-line" id="update-line" hidden><i id="update-line-fill"></i></div>
   <header class="titlebar">
     <div class="titlebar-brand">
@@ -23,7 +18,7 @@
         <path d="M50 6 88 28V72L50 94 12 72V28Z" />
         <path d="M50 30C52 44 56 48 70 50 56 52 52 56 50 70 48 56 44 52 30 50 44 48 48 44 50 30Z" stroke-width="5.5" />
       </svg>
-      <span class="titlebar-name">largo clean</span>
+      <span class="titlebar-name">Largo Clean</span>
       <span class="titlebar-ver" id="app-ver"></span>
     </div>
     <div class="titlebar-right">
@@ -256,7 +251,7 @@
             </div>
             <div class="fan-auto mono" id="fan-auto" hidden>Скоростью управляет BIOS / драйвер видеокарты.</div>
             <div class="fan-foot">
-              <span class="cap" id="fan-src-cap">датчик</span>
+              <span class="cap" id="fan-src-cap">Датчик</span>
               <div class="dd" id="fan-src"></div>
               <button type="button" class="btn btn-accent" id="fan-apply">Применить</button>
             </div>

@@ -149,12 +149,12 @@ function renderAdmin() {
   const chip = $("admin-chip");
   chip.hidden = false;
   if (state.info.admin) {
-    chip.textContent = "администратор";
+    chip.textContent = "Администратор";
     chip.classList.add("is-admin");
     chip.title = "Запущено с правами администратора";
     chip.onclick = null;
   } else {
-    chip.textContent = "обычные права";
+    chip.textContent = "Обычные права";
     chip.title = "Нажмите, чтобы перезапустить от администратора: нужно для очистки системных папок";
     chip.onclick = async () => {
       const r = await api.relaunchAdmin();
@@ -196,18 +196,33 @@ function selectDrive(id) {
 }
 
 // ---------- обзор ----------
+const CELLS = 150;
+// Границы считаем по нарастающей сумме: ошибка округления не копится, и закрашено ровно столько, сколько занято
+function drawCells(box, total, parts) {
+  const cells = [];
+  let sum = 0;
+  for (const p of parts) {
+    sum += p.v;
+    const end = Math.min(CELLS, Math.round((sum / total) * CELLS));
+    while (cells.length < end) cells.push(h("i", { class: "c-" + p.k, title: `${p.name}: ${fmtBytes(p.v)}` }));
+  }
+  while (cells.length < CELLS) cells.push(h("i", { class: "c-free" }));
+  box.replaceChildren(...cells);
+}
+
 function renderHero() {
   const d = driveById(state.drive);
   if (!d) return;
   const used = d.size - d.free;
   $("ov-used").textContent = fmtBytes(used);
-  $("ov-total").textContent = "из " + fmtBytes(d.size) + " · " + d.id + (d.label ? " " + d.label : "");
+  $("ov-total").textContent = "из " + fmtBytes(d.size) + ", диск " + d.id + (d.label ? " " + d.label : "");
   $("ov-free").textContent = fmtBytes(d.free);
 
   const stack = $("ov-stack");
   const legend = $("ov-legend");
   if (!state.scan) {
-    stack.replaceChildren(h("i", { class: "c-other", style: `flex:0 0 ${((used / d.size) * 100).toFixed(2)}%;opacity:.5` }));
+    drawCells(stack, d.size, [{ k: "other", name: "Занято", v: used }]);
+    stack.classList.add("is-busy");
     legend.replaceChildren();
     return;
   }
@@ -216,7 +231,8 @@ function renderHero() {
   const hidden = Math.max(0, used - scanned);
   const parts = CATS.map(([k, name]) => ({ k, name, v: cats[k] || 0 })).filter((p) => p.v > 0);
   if (hidden > d.size * 0.003) parts.push({ k: "hidden", name: "Недоступно", v: hidden, hint: "Теневые копии, системные метаданные и папки без доступа" });
-  stack.replaceChildren(...parts.map((p) => h("i", { class: "c-" + p.k, style: `flex:0 0 ${((p.v / d.size) * 100).toFixed(2)}%`, title: `${p.name}: ${fmtBytes(p.v)}` })));
+  stack.classList.remove("is-busy");
+  drawCells(stack, d.size, parts);
   legend.replaceChildren(
     ...parts
       .sort((a, b) => b.v - a.v)
@@ -224,12 +240,12 @@ function renderHero() {
         h(
           "div",
           { class: "legend-item", title: p.hint || "" },
-          h("span", { class: "legend-dot c-" + p.k, style: p.k === "hidden" ? "background:#34343a" : "" }),
+          h("span", { class: "legend-dot c-" + p.k }),
           h("span", { class: "legend-name" }, p.name),
           h("span", { class: "legend-val" }, fmtBytes(p.v))
         )
       ),
-    h("div", { class: "legend-item" }, h("span", { class: "legend-dot c-free", style: "outline:1px solid #3a3a40" }), h("span", { class: "legend-name" }, "Свободно"), h("span", { class: "legend-val" }, fmtBytes(d.free)))
+    h("div", { class: "legend-item" }, h("span", { class: "legend-dot c-free" }), h("span", { class: "legend-name" }, "Свободно"), h("span", { class: "legend-val" }, fmtBytes(d.free)))
   );
 }
 
@@ -486,7 +502,7 @@ function renderClean() {
           })
         )
       );
-    })
+    }).filter(Boolean)
   );
   const total = [...state.selected].reduce((a, id) => a + ((state.sizes[id] && state.sizes[id].bytes) || 0), 0);
   const measured = Object.keys(state.sizes).length > 0;
@@ -744,36 +760,36 @@ function renderMonitor(x) {
   if (x.cpu)
     tiles.push({
       key: "cpu", cap: "Процессор", model: x.cpu.name, value: fmt.pct(x.cpu.load), unit: "%", raw: x.cpu.load, max: 100, color: "var(--accent)",
-      stats: [{ k: "темп.", v: fmt.temp(x.cpu.temp), hot: x.cpu.temp >= 80 }, { k: "частота", v: fmt.ghz(x.cpu.clock) }, { k: "питание", v: fmt.w(x.cpu.power) }],
+      stats: [{ k: "Нагрев", v: fmt.temp(x.cpu.temp), hot: x.cpu.temp >= 80 }, { k: "Частота", v: fmt.ghz(x.cpu.clock) }, { k: "Питание", v: fmt.w(x.cpu.power) }],
     });
   if (x.gpu)
     tiles.push({
       key: "gpu", cap: "Видеокарта", model: x.gpu.name.replace(/^NVIDIA GeForce |^AMD Radeon /, ""), value: fmt.pct(x.gpu.load), unit: "%", raw: x.gpu.load, max: 100, color: "var(--c-programs)",
       stats: [
-        { k: "темп.", v: fmt.temp(x.gpu.temp), hot: x.gpu.temp >= 80 },
-        { k: "частота", v: fmt.mhz(x.gpu.clock) },
-        { k: "видеопамять", v: x.gpu.memUsed != null ? `${nf1.format(x.gpu.memUsed / 1024)} / ${nf0.format((x.gpu.memTotal || 0) / 1024)} ГБ` : "—" },
+        { k: "Нагрев", v: fmt.temp(x.gpu.temp), hot: x.gpu.temp >= 80 },
+        { k: "Частота", v: fmt.mhz(x.gpu.clock) },
+        { k: "Видеопамять", v: x.gpu.memUsed != null ? `${nf1.format(x.gpu.memUsed / 1024)} / ${nf0.format((x.gpu.memTotal || 0) / 1024)} ГБ` : "—" },
       ],
     });
   if (x.ram && x.ram.used != null)
     tiles.push({
       key: "ram", cap: "Оперативная память", model: x.ram.total ? nf0.format(Math.round(x.ram.total)) + " ГБ" : "", value: fmt.pct(x.ram.load), unit: "%", raw: x.ram.load, max: 100, color: "var(--c-appdata)",
-      stats: [{ k: "занято", v: fmt.gb(x.ram.used) }, { k: "свободно", v: fmt.gb(x.ram.total - x.ram.used) }],
+      stats: [{ k: "Занято", v: fmt.gb(x.ram.used) }, { k: "Свободно", v: fmt.gb(x.ram.total - x.ram.used) }],
     });
   x.disks.forEach((d, i) =>
     tiles.push({
       key: "disk" + i, cap: "Диск", model: d.name, value: fmt.pct(d.activity), unit: "%", raw: d.activity, max: 100, color: "var(--c-temp)",
-      stats: [{ k: "чтение", v: fmt.mbs(d.read) }, { k: "запись", v: fmt.mbs(d.write) }, { k: "темп.", v: fmt.temp(d.temp), hot: d.temp >= 60 }],
+      stats: [{ k: "Чтение", v: fmt.mbs(d.read) }, { k: "Запись", v: fmt.mbs(d.write) }, { k: "Нагрев", v: fmt.temp(d.temp), hot: d.temp >= 60 }],
     })
   );
   if (x.net && x.net.name)
     tiles.push({
       key: "net", cap: "Сеть", model: x.net.name, value: nf1.format((x.net.down * 8) / 1e6), unit: "Мбит/с", raw: x.net.down, color: "var(--c-user)",
-      stats: [{ k: "приём", v: fmt.mbit(x.net.down) }, { k: "отдача", v: fmt.mbit(x.net.up) }],
+      stats: [{ k: "Приём", v: fmt.mbit(x.net.down) }, { k: "Отдача", v: fmt.mbit(x.net.up) }],
     });
   $("mon-grid").replaceChildren(...tiles.map(monTile));
   $("pawnio-banner").hidden = Boolean(x.pawnio) || !x.admin;
-  $("mon-meta").textContent = x.admin ? "обновление 1 с" : "без прав администратора: часть датчиков недоступна";
+  $("mon-meta").textContent = x.admin ? "" : "Без прав администратора часть датчиков недоступна";
 }
 
 $("btn-pawnio").onclick = async () => {
@@ -884,13 +900,13 @@ function drawCurve() {
   const c = fanUi.draft.curve;
   const src = state.hw?.temps.find((t) => t.id === fanUi.draft.sensor);
   let s = "";
-  for (let i = 1; i < 4; i++) s += `<path d="M0 ${(CH / 4) * i}H${CW}" stroke="rgba(255,255,255,.05)"/>`;
-  for (let i = 1; i < 8; i++) s += `<path d="M${(CW / 8) * i} 0V${CH}" stroke="rgba(255,255,255,.05)"/>`;
-  s += `<path d="M0 ${py(20)}H${CW}" stroke="rgba(255,107,107,.25)" stroke-dasharray="3 5"/>`;
-  if (src) s += `<path d="M${tx(src.value)} 0V${CH}" stroke="#c4a574" stroke-dasharray="4 4"/>`;
+  for (let i = 1; i < 4; i++) s += `<path d="M0 ${(CH / 4) * i}H${CW}" stroke="var(--line-soft)"/>`;
+  for (let i = 1; i < 8; i++) s += `<path d="M${(CW / 8) * i} 0V${CH}" stroke="var(--line-soft)"/>`;
+  s += `<path d="M0 ${py(20)}H${CW}" stroke="var(--danger)" opacity=".5" stroke-dasharray="3 5"/>`;
+  if (src) s += `<path d="M${tx(src.value)} 0V${CH}" stroke="var(--warn)" stroke-dasharray="4 4"/>`;
   const pts = [[20, c[0][1]], ...c, [100, c[c.length - 1][1]]].map((p) => `${tx(p[0])},${py(p[1])}`).join(" ");
-  s += `<polyline points="${pts}" fill="none" stroke="#67d4f0" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
-  c.forEach((p, i) => (s += `<circle class="curve-pt" data-i="${i}" cx="${tx(p[0])}" cy="${py(p[1])}" r="8" fill="${fanUi.drag === i ? "#67d4f0" : "#0f0f0f"}" stroke="#67d4f0" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`));
+  s += `<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  c.forEach((p, i) => (s += `<circle class="curve-pt" data-i="${i}" cx="${tx(p[0])}" cy="${py(p[1])}" r="8" fill="${fanUi.drag === i ? "var(--accent)" : "var(--bg-raised)"}" stroke="var(--accent)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`));
   el.innerHTML = s;
 }
 (() => {
@@ -966,7 +982,7 @@ const METRICS = [
   ["gpuLoad", "GPU %"], ["gpuTemp", "GPU °C"], ["gpuClock", "GPU МГц"], ["gpuPower", "GPU Вт"], ["vram", "VRAM"],
   ["cpuLoad", "CPU %"], ["cpuTemp", "CPU °C"], ["cpuClock", "CPU МГц"], ["ram", "RAM"], ["time", "Время"],
 ];
-const STYLE_LABELS = ["1 · строка", "2 · таблица", "3 · пилюли", "4 · график", "5 · только FPS"];
+const STYLE_LABELS = ["Строка", "Таблица", "Плашки", "График", "Только FPS"];
 let lastFps = null;
 
 // Пока игра не запущена — показываем в превью правдоподобные кадры, остальное живое с датчиков
